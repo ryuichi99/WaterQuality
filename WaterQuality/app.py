@@ -19,7 +19,7 @@ OPTIONAL = ["ph", "Sulfate", "Trihalomethanes"]  # kolom yang di dataset memang 
 EXAMPLES = {"Nilai tipikal (median data latih)": dict(med),
             "pH rendah, kekeruhan tinggi": {**med, "ph": 5.2, "Turbidity": 5.8}}
 
-st.title("💧 WaterQuality")
+st.title(" WaterQuality")
 st.caption("Klasifikasi kondisi sampel air berdasarkan pola pada dataset Water Potability.")
 st.warning("**Bukan alat uji laboratorium dan bukan sertifikasi kelayakan minum.** Hasil hanya menunjukkan "
            "kemiripan dengan pola label pada dataset. Untuk keputusan minum air, gunakan uji laboratorium resmi.")
@@ -83,7 +83,7 @@ with c2:
 st.divider()
 oor = out_of_training_range(row, lo, hi)
 if oor:
-    st.warning("⚠️ Di luar rentang data latih: " + ", ".join(LABEL[f] for f in oor) +
+    st.warning(" Di luar rentang data latih: " + ", ".join(LABEL[f] for f in oor) +
                ". Model belum pernah melihat nilai seperti ini, jadi hasilnya kurang bisa dipercaya.")
 if row.isna().any():
     st.info("Parameter tidak diketahui diisi median data latih: " + ", ".join(LABEL[f] for f in row.index[row.isna()]) +
@@ -95,3 +95,62 @@ with st.expander("Perbandingan dengan nilai pedoman umum (informasi saja, tidak 
     else:
         st.write("Parameter yang dicek (pH, kekeruhan, trihalometana) berada dalam rentang pedoman umum.")
     st.caption("Ambang bersifat umum dan perlu diverifikasi terhadap standar yang berlaku.")
+
+st.markdown("""
+<style>
+    .stApp {
+        background: linear-gradient(135deg, #f4f9fc 0%, #e8f4f8 100%);
+    }
+
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #ffffff;
+        border-radius: 16px !important;
+        border: 1px solid #d6eaf8 !important;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
+        padding: 0.5rem;
+    }
+
+    section[data-testid="stSidebar"] {
+        background-color: #ffffff;
+        border-right: 1px solid #d6eaf8;
+    }
+
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(90deg, #0077b6, #0096c7);
+        border: none;
+        border-radius: 10px;
+        padding: 0.6rem 1rem;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        transition: all 0.25s ease;
+        box-shadow: 0 4px 12px rgba(0, 119, 182, 0.25);
+    }
+    .stButton > button[kind="primary"]:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0, 119, 182, 0.35);
+    }
+
+    div[data-testid="stMetric"] {
+        background-color: #f0f8ff;
+        padding: 1rem;
+        border-radius: 12px;
+        border-left: 5px solid #0077b6;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #023e8a;
+        font-weight: 700;
+    }
+
+    .stProgress > div > div > div > div {
+        background: linear-gradient(90deg, #00b4d8, #0077b6);
+        border-radius: 10px;
+    }
+
+    div[data-testid="stExpander"] {
+        background-color: #ffffff;
+        border-radius: 12px;
+        border: 1px solid #d6eaf8;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    }
+</style>
+""", unsafe_allow_html=True)
