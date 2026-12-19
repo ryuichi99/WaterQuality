@@ -154,3 +154,123 @@ st.markdown("""
     }
 </style>
 """, unsafe_allow_html=True)
+
+PARAM_DESCRIPTIONS = {
+    "ph": "Tingkat keasaman atau kebasaan air; nilai netral umumnya berada di sekitar 6,5–8,5.",
+    "Hardness": "Kandungan mineral kalsium dan magnesium terlarut dalam air.",
+    "Solids": "Total padatan terlarut (TDS) termasuk garam, mineral, dan logam terlarut.",
+    "Chloramines": "Senyawa disinfektan hasil reaksi klorin dan amonia pada pengolahan air.",
+    "Sulfate": "Ion sulfat alami atau industri; kadar tinggi dapat memengaruhi rasa dan pencernaan.",
+    "Conductivity": "Kemampuan air menghantarkan arus listrik yang berkaitan dengan ion terlarut.",
+    "Organic_carbon": "Jumlah karbon dari senyawa organik terlarut maupun tersuspensi.",
+    "Trihalomethanes": "Produk sampingan disinfeksi yang terbentuk saat klorin bereaksi dengan bahan organik.",
+    "Turbidity": "Tingkat kekeruhan akibat partikel tersuspensi yang menyebarkan cahaya.",
+}
+
+
+def format_persen(nilai, desimal=1):
+    try:
+        return f"{float(nilai) * 100:.{desimal}f}%"
+    except (TypeError, ValueError):
+        return "-"
+
+
+def format_angka(nilai, desimal=2):
+    try:
+        if pd.isna(nilai):
+            return "Kosong (median)"
+        return f"{float(nilai):.{desimal}f}"
+    except (TypeError, ValueError):
+        return "-"
+
+
+def klasifikasi_rentang_fitur(seri_input, batas_bawah, batas_atas):
+    ringkasan = []
+    for fitur in FEATURES:
+        nilai = seri_input.get(fitur, float("nan"))
+        lo_val = batas_bawah.get(fitur, float("nan"))
+        hi_val = batas_atas.get(fitur, float("nan"))
+
+        if pd.isna(nilai):
+            status_posisi = "Diisi median"
+        elif pd.notna(lo_val) and pd.notna(hi_val):
+            if nilai < lo_val:
+                status_posisi = "Di bawah rentang latih"
+            elif nilai > hi_val:
+                status_posisi = "Di atas rentang latih"
+            else:
+                status_posisi = "Dalam rentang latih"
+        else:
+            status_posisi = "Tidak terukur"
+
+        ringkasan.append({
+            "Parameter": LABEL.get(fitur, fitur),
+            "Nilai Input": format_angka(nilai, 2),
+            "Min Latih": format_angka(lo_val, 2),
+            "Max Latih": format_angka(hi_val, 2),
+            "Status Rentang": status_posisi,
+        })
+    return pd.DataFrame(ringkasan)
+
+
+def susun_tabel_kontribusi(kontribusi_dict, seri_input, median_seri):
+    baris = []
+    for fitur, dampak in kontribusi_dict.items():
+        nilai_asli = seri_input.get(fitur, float("nan"))
+        nilai_med = median_seri.get(fitur, float("nan"))
+        selisih = (
+            float(nilai_asli) - float(nilai_med)
+            if pd.notna(nilai_asli) and pd.notna(nilai_med)
+            else float("nan")
+        )
+        baris.append({
+            "Parameter": LABEL.get(fitur, fitur),
+            "Nilai Input": format_angka(nilai_asli, 2),
+            "Median Latih": format_angka(nilai_med, 2),
+            "Selisih vs Median": format_angka(selisih, 2),
+            "Dampak Probabilitas": round(float(dampak), 4),
+            "Arah Pengaruh": "Naikkan kelas 1" if dampak > 0 else ("Turunkan kelas 1" if dampak < 0 else "Netral"),
+        })
+    df = pd.DataFrame(baris)
+    if not df.empty:
+        df = df.reindex(df["Dampak Probabilitas"].abs().sort_values(ascending=False).index).reset_index(drop=True)
+    return df
+
+
+def render_ringkasan_parameter(seri_input, batas_bawah, batas_atas):
+    st.subheader("Ringkasan Nilai & Posisi terhadap Data Latih")
+    df_ringkas = klasifikasi_rentang_fitur(seri_input, batas_bawah, batas_atas)
+    st.dataframe(df_ringkas, use_container_width=True, hide_index=True)
+
+    jumlah_kosong = int(seri_input.isna().sum())
+    jumlah_luar = sum(1 for x in df_ringkas["Status Rentang"] if "rentang latih" in x and "Dalam" not in x)
+
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Jumlah Fitur Terisi", f"{len(FEATURES) - jumlah_kosong}/{len(FEATURES)}")
+    k2.metric("Fitur Kosong (Imputasi)", str(jumlah_kosong))
+    k3.metric("Di Luar Rentang Latih", str(jumlah_luar))
+
+
+def render_detail_kontribusi(kontribusi_dict, seri_input, median_seri):
+    with st.expander("Tabel Rincian Kontribusi Tiap Parameter"):
+        df_kontribusi = susun_tabel_kontribusi(kontribusi_dict, seri_input, median_seri)
+        st.dataframe(df_kontribusi, use_container_width=True, hide_index=True)
+        st.caption(
+            "Nilai 'Dampak Probabilitas' menunjukkan perubahan probabilitas kelas 1 "
+            "saat parameter diganti dengan nilai median pada data latih."
+        )
+
+
+def render_kamus_parameter():
+    with st.expander("Referensi Singkat Parameter Kualitas Air"):
+        for kode_fitur in FEATURES:
+            nama_label = LABEL.get(kode_fitur, kode_fitur)
+            deskripsi = PARAM_DESCRIPTIONS.get(kode_fitur, "Parameter uji pada dataset.")
+            st.markdown(f"**{nama_label}** — {deskripsi}")
+
+
+if "go" in locals() and go:
+    st.divider()
+    render_ringkasan_parameter(row, lo, hi)
+    render_detail_kontribusi(contrib, row, med)
+    render_kamus_parameter()
